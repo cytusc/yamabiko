@@ -71,6 +71,7 @@ third_party_licenses() {
 }
 
 mkdir -p dist
+archives=()
 for target in "${targets[@]}"; do
 	os=${target%/*}
 	arch=${target#*/}
@@ -114,9 +115,11 @@ for target in "${targets[@]}"; do
 	fi
 	cp LICENSE NOTICE README.md README.ja.md CHANGELOG.md THREAT-MODEL.md yamabiko.example.toml "$out/"
 	# The README links to these.
-	mkdir -p "$out/docs"
-	cp docs/*.md "$out/docs/"
-	cp -r deploy "$out/deploy"
+	mkdir -p "$out/docs" "$out/deploy/systemd"
+	cp docs/routing.md "$out/docs/"
+	cp deploy/build-release.sh deploy/yamabiko-lanes.toml.example deploy/yamabiko.toml.example \
+		deploy/yamabiko-windows.md "$out/deploy/"
+	cp deploy/systemd/yamabiko.service "$out/deploy/systemd/"
 	# Fixed order, owner, times and modes, and no timestamp in the gzip header:
 	# the archive depends on its contents alone. A zip the same way, written by
 	# packaging/zipdir: names in order, one time, fixed modes, no extra fields.
@@ -136,10 +139,10 @@ for target in "${targets[@]}"; do
 		ext_out=tar.gz
 	fi
 	rm -rf "$out"
+	archives+=("${name}.${ext_out}")
 	echo "built dist/${name}.${ext_out}"
 done
 
-shopt -s nullglob
-(cd dist && sha256sum "yamabiko-${version}-"*.tar.gz "yamabiko-${version}-"*.zip > "SHA256SUMS-${version}")
+(cd dist && sha256sum "${archives[@]}" > "SHA256SUMS-${version}")
 echo
 cat "dist/SHA256SUMS-${version}"

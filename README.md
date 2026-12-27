@@ -25,6 +25,16 @@ from 21 % lost to 0.033 %.
 
 ![The panel: every exit's service mark, the exit in use as a station sign, the lanes and the nodes they are set to, the session's paths as tracks](gui/docs/service.png)
 
+## One-command Linux install (AMD64 and ARM64)
+
+For a new standalone client, run this in an empty directory on a systemd host with TUN, curl and an updated Python 3. Use a [TSUI release](https://github.com/cytusc/tsui/releases/latest) containing `tsui-install.pyz`.
+
+```sh
+curl -fsSLO https://github.com/cytusc/tsui/releases/latest/download/tsui-install.pyz && sudo python3 -I tsui-install.pyz yamabiko
+```
+
+Paste a node link or subscription at the hidden prompt. The installer verifies the custom release, creates `/etc/tsubasa/yamabiko.toml` and enables and starts `yamabiko.service`. TUN mode can change routing. Existing installations are left untouched. For Windows, download the TSUI Windows x64 ZIP from the same release and select the custom channel in Settings.
+
 ## Getting started
 
 **1. A server.** On a Linux machine you can reach, install `tsubasa-tun` from

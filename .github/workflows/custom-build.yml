@@ -2,6 +2,7 @@ name: Custom kernel candidate
 on:
   push:
     branches: [dev]
+    tags: ['v*-perf.*']
   workflow_dispatch:
     inputs:
       version:
@@ -14,7 +15,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      VERSION: ${{ inputs.version || '312.25-perf.3' }}
+      VERSION: ${{ inputs.version || '313.05-perf.1' }}
       GOFLAGS: -mod=readonly -pgo=off
       TSUI_CORE_ONLY: '1'
     steps:
@@ -28,6 +29,7 @@ jobs:
           cache-dependency-path: yamabiko/go.sum
       - run: |
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+(-perf\.[0-9]+)$ ]]
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "$GITHUB_REF_NAME" = "v$VERSION"; fi
           test "${VERSION%-perf.*}" = "$(cat yamabiko/upstream.version)"
       - id: pin
         run: |
@@ -55,5 +57,35 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: yamabiko-${{ env.VERSION }}
-          path: yamabiko/dist/
+          path: |
+            yamabiko/dist/yamabiko-${{ env.VERSION }}-linux-amd64.tar.gz
+            yamabiko/dist/yamabiko-${{ env.VERSION }}-linux-arm64.tar.gz
+            yamabiko/dist/yamabiko-${{ env.VERSION }}-windows-amd64.zip
+            yamabiko/dist/SHA256SUMS-${{ env.VERSION }}
+            yamabiko/dist/commits.txt
           if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: Publish verified release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          grep -Fx "source=$GITHUB_SHA" commits.txt
+          sha256sum -c "SHA256SUMS-$version"
+          gh release create "$GITHUB_REF_NAME" --verify-tag \
+            --title "Yamabiko $GITHUB_REF_NAME" \
+            --notes "基于上游 v${version%-perf.*} 的自编译性能版。配套同版本 Tsubasa，Windows 仅含内核，可在 TSUI 设置页选择自编译渠道。提交与校验信息见附件。" \
+            "yamabiko-$version-linux-amd64.tar.gz" "yamabiko-$version-linux-arm64.tar.gz" \
+            "yamabiko-$version-windows-amd64.zip" \
+            "SHA256SUMS-$version" commits.txt

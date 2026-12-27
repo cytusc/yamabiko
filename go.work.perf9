@@ -7,4 +7,4 @@ use (
 	../tsubasa
 )
 
-replace github.com/AFK-in-RL/tsubasa v1.312.25 => ../tsubasa
+replace github.com/AFK-in-RL/tsubasa v1.313.5 => ../tsubasa
