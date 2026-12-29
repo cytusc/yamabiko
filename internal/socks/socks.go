@@ -372,12 +372,13 @@ func (s *Server) handleSocks5(ctx context.Context, c net.Conn, br *bufio.Reader,
 	// where no key is needed, else username/password (0x02, RFC 1929); a
 	// client that offers only 0x02 where none is needed is let in whatever it
 	// gives.
-	hdr := make([]byte, 2)
+	req := make([]byte, 4)
+	hdr := req[:2]
 	if _, err := io.ReadFull(br, hdr); err != nil || hdr[0] != 0x05 {
 		return
 	}
-	methods := make([]byte, int(hdr[1]))
-	if _, err := io.ReadFull(br, methods); err != nil {
+	methods, err := br.Peek(int(hdr[1]))
+	if err != nil {
 		return
 	}
 	var none, password bool
@@ -385,6 +386,8 @@ func (s *Server) handleSocks5(ctx context.Context, c net.Conn, br *bufio.Reader,
 		none = none || m == 0x00
 		password = password || m == 0x02
 	}
+	_, _ = br.Discard(len(methods)) // Peek already buffered every method.
+
 	method := byte(0xFF) // no acceptable methods
 	switch {
 	case !keyed && none:
@@ -405,7 +408,6 @@ func (s *Server) handleSocks5(ctx context.Context, c net.Conn, br *bufio.Reader,
 	}
 
 	// Request: ver, cmd, rsv, atyp, addr, port.
-	req := make([]byte, 4)
 	if _, err := io.ReadFull(br, req); err != nil || req[0] != 0x05 {
 		return
 	}
@@ -418,7 +420,7 @@ func (s *Server) handleSocks5(ctx context.Context, c net.Conn, br *bufio.Reader,
 		_, _ = c.Write([]byte{0x05, 0x08, 0x00, 0x01, 0, 0, 0, 0, 0, 0}) // addr type not supported
 		return
 	}
-	portBuf := make([]byte, 2)
+	portBuf := req[2:] // Only the command byte is still needed.
 	if _, err := io.ReadFull(br, portBuf); err != nil {
 		return
 	}
